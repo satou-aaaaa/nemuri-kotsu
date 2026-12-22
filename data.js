@@ -187,11 +187,25 @@
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
-  // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）
-  function hardTags(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
-    return h.map((id, i) => `${id}|${date}:h${i}`);
+  // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）。
+  // HARD_AVOID 以降は、前の日の上級に出た種類を後回しにする（むずかしい種類は6つなので、全部は避けきれない。2026-12-22 おもしろさの見直し：前の日と同じ種類が54%）。それより前の日は変えない
+  const HARD_AVOID = "2026-12-25", hardKinds = new Map();
+  const dayAdd = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
+  function hardKindsOf(date) {
+    if (hardKinds.has(date)) return hardKinds.get(date);
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), pool = kindsOf(2).filter((x) => x !== dh);
+    let h;
+    if (date < HARD_AVOID) h = pickN(R, pool, 3);
+    else {
+      let from = date; while (from > HARD_AVOID && !hardKinds.has(dayAdd(from, -1))) from = dayAdd(from, -1); // 前の日が控えに無ければ、はじめの日から順に作る（再帰しない）
+      for (let d = from; d < date; d = dayAdd(d, 1)) hardKindsOf(d);
+      const used = new Set(date > HARD_AVOID ? hardKinds.get(dayAdd(date, -1)) : []), a = pickN(R, pool, pool.length);
+      h = [...a.filter((x) => !used.has(x)), ...a.filter((x) => used.has(x))].slice(0, 3);
+    }
+    hardKinds.set(date, h);
+    return h;
   }
+  function hardTags(date) { return hardKindsOf(date).map((id, i) => `${id}|${date}:h${i}`); }
 
   const NEMU = { KINDS, BY, GROUPS, LV, SRC, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
   if (typeof module !== "undefined" && module.exports) module.exports = NEMU; else root.NEMU = NEMU;
