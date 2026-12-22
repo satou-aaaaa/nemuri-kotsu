@@ -81,6 +81,15 @@ const KH = { 小学生: [9, 12], 中学生: [8, 10], 高校生: [8, 10] };
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check("2か月のうちに15種類が全部出る・前の日と同じ組の日が少ない", cover.size === 15 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  // 上級は前の日の上級と同じ種類を後回しにする（2026-12-25 から。むずかしい種類は6つなので、全部は避けきれない）
+  {
+    let rep = 0, tot = 0, prevK = null, bad2 = 0;
+    const dd = (i) => new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10);
+    const old = G.hardTags("2026-11-20").join();
+    for (let i = 0; i < 365 * 3; i++) { const d = dd(i), k = G.hardTags(d).map((t) => t.split("|")[0]); if (d >= "2026-12-25") { tot += 3; rep += k.filter((x) => prevK.includes(x)).length; if (JSON.stringify(G.hardTags(d)) !== JSON.stringify(G.hardTags(d))) bad2++; } prevK = k; }
+    check("上級が前の日の上級と同じ種類になる割合が25%以下（2026-12-25 から。前は54%）・同じ日はいつも同じ", rep / tot <= 0.25 && bad2 === 0, `${Math.round(rep / tot * 100)}%`);
+    check("2026-12-25 より前の日の上級は変わらない", old === G.hardTags("2026-11-20").join() && G.hardTags("2026-11-20").length === 3);
+  }
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-15 に作ったもの）
   const P0 = G.make(G.dailyTags("2026-11-15")[0]);
   check("第1回（2026-11-15）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
